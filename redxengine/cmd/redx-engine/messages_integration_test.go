@@ -131,7 +131,7 @@ func TestCLIProtocolAllSendMethods(t *testing.T) {
 	if len(lines) != len(requests) {
 		t.Fatalf("responses=%d want=%d: %s", len(lines), len(requests), output.String())
 	}
-	want := []string{"", "PAIRCODE", "", "", "text-id", "media-id", "button-id", "poll-id", "location-id", "contact-id", "edit-id", "revoke-id", "reaction-id", "invite-info", "https://chat.whatsapp.com/test", "https://chat.whatsapp.com/new", "123@g.us", "", "", "", "", "", "", "", "", "", "", ""}
+	want := []string{"", "PAIRCODE", "", "", "text-id", "media-id", "button-id", "poll-id", "location-id", "contact-id", "edit-id", "revoke-id", "reaction-id", "invite-info", "https://chat.whatsapp.com/test", "https://chat.whatsapp.com/new", "123@g.us", "", "", "", "", "", "", "", "", "", "", "", ""}
 	for i, line := range lines {
 		var got response
 		if err := json.Unmarshal([]byte(line), &got); err != nil {
