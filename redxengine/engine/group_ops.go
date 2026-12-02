@@ -78,7 +78,7 @@ func (c *Client) SetGroupDescription(ctx context.Context, jid, description strin
 	if err != nil { return err }
 	group, err := types.ParseJID(jid)
 	if err != nil { return fmt.Errorf("invalid group JID: %w", err) }
-	return client.SetGroupDescription(ctx, group, description)
+	return client.SetGroupTopic(ctx, group, "", "", description)
 }
 
 func (c *Client) GetGroupRequestParticipants(ctx context.Context, jid string) (any, error) {
