@@ -75,6 +75,7 @@ func normalizeREDXPairingCode(code string) (string, error) {
 	return code, nil
 }
 
+//lint:ignore U1000 Reserved for the REDX custom companion-link handshake path.
 func generateCompanionEphemeralKey() (ephemeralKeyPair *keys.KeyPair, ephemeralKey []byte, encodedLinkingCode string) {
 	return generateCompanionEphemeralKeyWithCode("")
 }
