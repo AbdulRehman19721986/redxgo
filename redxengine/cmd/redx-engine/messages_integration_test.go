@@ -76,9 +76,9 @@ func (fakeSession) GetSubGroups(context.Context, string) (any, error) { return [
 func (fakeSession) GetLinkedGroupsParticipants(context.Context, string) (any, error) { return []any{}, nil }
 func (fakeSession) LinkGroup(context.Context, string, string) error { return nil }
 func (fakeSession) UnlinkGroup(context.Context, string, string) error { return nil }
-func (fakeSession) Status() engine.Status                                            { return engine.Status{Connected: true, LoggedIn: true} }
-func (fakeSession) Disconnect()                                                      {}
-func (fakeSession) Close() error                                                     { return nil }
+func (fakeSession) Status() engine.Status { return engine.Status{Connected: true, LoggedIn: true} }
+func (fakeSession) Disconnect()           {}
+func (fakeSession) Close() error          { return nil }
 
 func TestCLIProtocolAllSendMethods(t *testing.T) {
 	requests := []map[string]any{
