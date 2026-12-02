@@ -115,7 +115,7 @@ var BaseClientPayload = &waWa6.ClientPayload{
 		LocaleCountryIso31661Alpha2: new("US"),
 	},
 	// Android phone companion profile is required for WhatsApp View Once fanout.
-	WebInfo: nil,
+	WebInfo:       nil,
 	ConnectType:   waWa6.ClientPayload_WIFI_UNKNOWN.Enum(),
 	ConnectReason: waWa6.ClientPayload_USER_ACTIVATED.Enum(),
 }
