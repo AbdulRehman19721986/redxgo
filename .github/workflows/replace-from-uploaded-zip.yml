@@ -32,7 +32,7 @@ jobs:
 
       - name: Replace all tracked project content with extracted ZIP
         run: |
-          rsync -a --delete --exclude='.git/' whatsmeow-src/ redxgo/
+          rsync -a --delete --exclude='.git/' --exclude='.github/workflows/' whatsmeow-src/ redxgo/
           git -C redxgo config user.name "github-actions[bot]"
           git -C redxgo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C redxgo add -A
