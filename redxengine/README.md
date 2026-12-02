@@ -37,7 +37,8 @@ until the new session has been verified.
 - Online/offline presence, composing/paused chat presence, presence subscription.
 - Read/played receipts and encrypted media download.
 - Incoming connection, pair, message, receipt, presence, group, joined-group and
-  history-sync event envelopes.
+  history-sync event envelopes, including the REDX `CIPHERTEXT` stub for an unavailable
+  View Once fanout (`view_once_unavailable`).
 - Versioned JSONL IPC, request timeouts on the client side, bounded event queue,
   graceful close, and deterministic CLI tests.
 
@@ -48,8 +49,8 @@ where the underlying whatsmeow protocol library has related primitives:
 
 - Full Baileys `makeWASocket` compatibility and exact event/message payload snapshots.
 - Edit/delete/forward/reaction/retry/ACK and complete message update semantics.
-- Complete View Once unavailable-fanout ACK/stub behavior and the bot-side `.vv`
-  handoff. The Go core exposes relevant metadata but this is not yet parity-certified.
+- The bot-side `.vv` command and Chrome Ubuntu → Android handoff. The Go transport maps
+  the unavailable View Once stub; the complete bot-side handoff is still outside this SDK.
 - Communities, business catalog/order APIs, newsletter operations, calls, labels,
   privacy/blocklist/profile/status APIs, and the full chat-modification surface.
 - Group invite links, join approvals, and every group setting.
