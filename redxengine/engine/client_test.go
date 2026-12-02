@@ -4,18 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"sync/atomic"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
-	waE2E "go.mau.fi/whatsmeow/proto/waE2E"
+	"google.golang.org/protobuf/proto"
+
 	"go.mau.fi/whatsmeow/proto/waCompanionReg"
+	waE2E "go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/proto/waWa6"
 	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
-	"google.golang.org/protobuf/proto"
 )
 
 func TestNewClientCreatesPersistentSessionStore(t *testing.T) {
@@ -80,12 +81,12 @@ func TestIncomingViewOnceFlagsAreForwarded(t *testing.T) {
 			MessageSource: types.MessageSource{
 				Chat: types.NewJID("923001234567", types.DefaultUserServer),
 			},
-			ID: "REDX-VIEWONCE-TEST",
+			ID:        "REDX-VIEWONCE-TEST",
 			Timestamp: time.Now(),
 		},
-		Message: &waE2E.Message{Conversation: proto.String("fixture")},
-		IsViewOnce: true,
-		IsViewOnceV2: true,
+		Message:               &waE2E.Message{Conversation: proto.String("fixture")},
+		IsViewOnce:            true,
+		IsViewOnceV2:          true,
 		IsViewOnceV2Extension: true,
 	})
 
@@ -94,8 +95,8 @@ func TestIncomingViewOnceFlagsAreForwarded(t *testing.T) {
 	}
 	var payload struct {
 		Messages []struct {
-			ViewOnce bool `json:"viewOnce"`
-			ViewOnceV2 bool `json:"viewOnceV2"`
+			ViewOnce            bool `json:"viewOnce"`
+			ViewOnceV2          bool `json:"viewOnceV2"`
 			ViewOnceV2Extension bool `json:"viewOnceV2Extension"`
 		} `json:"messages"`
 	}
@@ -111,13 +112,12 @@ func TestIncomingViewOnceFlagsAreForwarded(t *testing.T) {
 	}
 }
 
-
 func TestEventWorkerPreservesOrderAndDrainsOnShutdown(t *testing.T) {
 	received := make(chan string, 3)
 	client := &Client{
-		onEvent: func(evt Event) { received <- evt.Name },
+		onEvent:    func(evt Event) { received <- evt.Name },
 		eventQueue: make(chan Event, 64),
-		eventDone: make(chan struct{}),
+		eventDone:  make(chan struct{}),
 		workerDone: make(chan struct{}),
 	}
 	go client.runEventWorker()
@@ -146,12 +146,11 @@ func TestEventWorkerPreservesOrderAndDrainsOnShutdown(t *testing.T) {
 	}
 }
 
-
 func BenchmarkEventQueueDispatch(b *testing.B) {
 	client := &Client{
-		onEvent: func(Event) {},
+		onEvent:    func(Event) {},
 		eventQueue: make(chan Event, 64),
-		eventDone: make(chan struct{}),
+		eventDone:  make(chan struct{}),
 		workerDone: make(chan struct{}),
 	}
 	go client.runEventWorker()
@@ -167,7 +166,6 @@ func BenchmarkEventQueueDispatch(b *testing.B) {
 	<-client.workerDone
 }
 
-
 func TestNewClientUsesBoundedEventQueue(t *testing.T) {
 	client, err := NewClient(context.Background(), filepath.Join(t.TempDir(), "bounded.db"), nil)
 	if err != nil {
@@ -179,7 +177,6 @@ func TestNewClientUsesBoundedEventQueue(t *testing.T) {
 		t.Fatalf("event queue capacity = %d, want 64", got)
 	}
 }
-
 
 func TestCloseWaitsForBlockedEventProducerAndDrainsQueue(t *testing.T) {
 	entered := make(chan struct{})
@@ -193,7 +190,7 @@ func TestCloseWaitsForBlockedEventProducerAndDrainsQueue(t *testing.T) {
 			}
 		},
 		eventQueue: make(chan Event, eventQueueCapacity),
-		eventDone: make(chan struct{}),
+		eventDone:  make(chan struct{}),
 		workerDone: make(chan struct{}),
 	}
 	go client.runEventWorker()
@@ -251,10 +248,16 @@ func TestQRSignalMarksPairingHandshakeReady(t *testing.T) {
 
 func TestKeepAliveEnablesWhatsmeowRecovery(t *testing.T) {
 	client, err := NewClient(context.Background(), filepath.Join(t.TempDir(), "keepalive.db"), nil)
-	if err != nil { t.Fatalf("NewClient() error = %v", err) }
+	if err != nil {
+		t.Fatalf("NewClient() error = %v", err)
+	}
 	defer client.Close()
-	if err = client.KeepAlive(); err != nil { t.Fatalf("KeepAlive() error = %v", err) }
-	if !client.client.EnableAutoReconnect { t.Fatal("KeepAlive did not enable native reconnect") }
+	if err = client.KeepAlive(); err != nil {
+		t.Fatalf("KeepAlive() error = %v", err)
+	}
+	if !client.client.EnableAutoReconnect {
+		t.Fatal("KeepAlive did not enable native reconnect")
+	}
 }
 
 func TestUnavailableViewOnceEmitsCiphertextStub(t *testing.T) {
@@ -267,20 +270,20 @@ func TestUnavailableViewOnceEmitsCiphertextStub(t *testing.T) {
 	client.handleWhatsmeowEvent(&events.UndecryptableMessage{
 		Info: types.MessageInfo{
 			MessageSource: types.MessageSource{Chat: chat, Sender: chat},
-			ID: "REDX-VIEW-ONCE-1",
-			PushName: "REDX test",
-			Timestamp: time.Unix(1700000000, 0),
+			ID:            "REDX-VIEW-ONCE-1",
+			PushName:      "REDX test",
+			Timestamp:     time.Unix(1700000000, 0),
 		},
-		IsUnavailable: true,
+		IsUnavailable:   true,
 		UnavailableType: events.UnavailableTypeViewOnce,
 	})
 	if received.Name != "messages.upsert" {
 		t.Fatalf("event name = %q, want messages.upsert", received.Name)
 	}
 	var payload struct {
-		Type string `json:"type"`
+		Type     string `json:"type"`
 		Messages []struct {
-			MessageStubType string `json:"messageStubType"`
+			MessageStubType       string   `json:"messageStubType"`
 			MessageStubParameters []string `json:"messageStubParameters"`
 		} `json:"messages"`
 	}
