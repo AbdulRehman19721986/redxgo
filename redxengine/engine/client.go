@@ -200,6 +200,32 @@ func (c *Client) handleWhatsmeowEvent(raw any) {
 		c.emit("groups.upsert", evt)
 	case *events.HistorySync:
 		c.emit("messaging-history.set", evt)
+	case *events.UndecryptableMessage:
+		if evt.IsUnavailable && evt.UnavailableType == events.UnavailableTypeViewOnce {
+			key := map[string]any{
+				"remoteJid": evt.Info.Chat.String(),
+				"fromMe": evt.Info.IsFromMe,
+				"id": string(evt.Info.ID),
+			}
+			if participant := evt.Info.Sender.String(); participant != "" {
+				key["participant"] = participant
+			}
+			payload, err := json.Marshal(map[string]any{
+				"messages": []any{map[string]any{
+					"key": key,
+					"messageStubType": "CIPHERTEXT",
+					"messageStubParameters": []string{"view_once_unavailable"},
+					"pushName": evt.Info.PushName,
+					"messageTimestamp": evt.Info.Timestamp.Unix(),
+				}},
+				"type": "notify",
+			})
+			if err == nil {
+				c.emit("messages.upsert", json.RawMessage(payload))
+			}
+		} else {
+			c.emit("messages.undecryptable", evt)
+		}
 	case *events.Message:
 		messageJSON, err := protojson.Marshal(evt.Message)
 		if err != nil {
