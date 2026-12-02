@@ -35,7 +35,7 @@ until the new session has been verified.
 - QR events and phone-link pairing, including the REDX eight-character custom code
   through the REDX whatsmeow fork.
 - Text, image, video, audio, document, legacy buttons, polls, locations, and contacts.
-- Group metadata/list/create/leave, participant add/remove/promote/demote, name and topic.
+- Group metadata/list/create/leave, participant management, invite-link lookup/revoke/join, join-request approvals, group lock/announce/member-add settings, description, and community group linking queries.
 - Online/offline presence, composing/paused chat presence, presence subscription.
 - Read/played receipts and encrypted media download.
 - Message edit, revoke/delete, and reaction operations through the native SDK and JSONL sidecar.
@@ -56,7 +56,7 @@ where the underlying whatsmeow protocol library has related primitives:
   the unavailable View Once stub; the complete bot-side handoff is still outside this SDK.
 - Communities, business catalog/order APIs, newsletter operations, calls, labels,
   privacy/blocklist/profile/status APIs, and the full chat-modification surface.
-- Group invite links, join approvals, and every group setting.
+- Group photo operations, remaining community creation/settings, and exact Baileys group-event payload parity.
 - Full history/app-state sync and all PN/LID migration and reconnect edge cases.
 - Binary streaming IPC for large media; the initial JSONL path uses a local file for
   downloaded data and limits in-memory media payloads.

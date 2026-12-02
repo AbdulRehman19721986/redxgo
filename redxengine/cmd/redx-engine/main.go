@@ -63,6 +63,21 @@ type sessionClient interface {
 	EditMessage(context.Context, string, string, string) (string, error)
 	RevokeMessage(context.Context, string, string, string) (string, error)
 	SendReaction(context.Context, string, string, string, string) (string, error)
+	GetGroupInviteInfo(context.Context, string) (any, error)
+	GetGroupInviteLink(context.Context, string, bool) (string, error)
+	RevokeGroupInvite(context.Context, string) (string, error)
+	JoinGroupWithInvite(context.Context, string) (string, error)
+	SetGroupLocked(context.Context, string, bool) error
+	SetGroupAnnounce(context.Context, string, bool) error
+	SetGroupJoinApprovalMode(context.Context, string, bool) error
+	SetGroupMemberAddMode(context.Context, string, string) error
+	SetGroupDescription(context.Context, string, string) error
+	GetGroupRequestParticipants(context.Context, string) (any, error)
+	UpdateGroupRequestParticipants(context.Context, string, []string, string) (any, error)
+	GetSubGroups(context.Context, string) (any, error)
+	GetLinkedGroupsParticipants(context.Context, string) (any, error)
+	LinkGroup(context.Context, string, string) error
+	UnlinkGroup(context.Context, string, string) error
 	Status() engine.Status
 	Disconnect()
 	Close() error
@@ -147,7 +162,7 @@ func (s *server) handle(req request) (any, error) {
 		s.sessions[req.Session] = created
 		s.mu.Unlock()
 		return map[string]any{"opened": true}, nil
-	case "connect", "keepAlive", "pairPhone", "sendText", "sendMedia", "sendButton", "sendPoll", "sendLocation", "sendContact", "getGroupInfo", "getJoinedGroups", "createGroup", "leaveGroup", "updateGroupParticipants", "setGroupName", "setGroupTopic", "sendPresence", "subscribePresence", "sendChatPresence", "markRead", "downloadMessage", "editMessage", "revokeMessage", "sendReaction", "status", "disconnect", "close":
+	case "connect", "keepAlive", "pairPhone", "sendText", "sendMedia", "sendButton", "sendPoll", "sendLocation", "sendContact", "getGroupInfo", "getJoinedGroups", "createGroup", "leaveGroup", "updateGroupParticipants", "setGroupName", "setGroupTopic", "sendPresence", "subscribePresence", "sendChatPresence", "markRead", "downloadMessage", "editMessage", "revokeMessage", "sendReaction", "getGroupInviteInfo", "getGroupInviteLink", "revokeGroupInvite", "joinGroupInvite", "setGroupLocked", "setGroupAnnounce", "setGroupJoinApprovalMode", "setGroupMemberAddMode", "setGroupDescription", "getGroupRequestParticipants", "updateGroupRequestParticipants", "getSubGroups", "getLinkedGroupsParticipants", "linkGroup", "unlinkGroup", "status", "disconnect", "close":
 		if client == nil {
 			return nil, fmt.Errorf("session %q is not open", req.Session)
 		}
@@ -413,6 +428,88 @@ func (s *server) handle(req request) (any, error) {
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
 			return client.SendReaction(ctx, jid, sender, id, reaction)
+		case "getGroupInviteInfo":
+			code, err := decode[string](req.Params, "code")
+			if err != nil { return nil, err }
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			return client.GetGroupInviteInfo(ctx, code)
+		case "getGroupInviteLink", "revokeGroupInvite":
+			jid, err := decode[string](req.Params, "jid")
+			if err != nil { return nil, err }
+			reset := req.Method == "revokeGroupInvite"
+			if !reset { reset, _ = decode[bool](req.Params, "reset") }
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if req.Method == "revokeGroupInvite" { return client.RevokeGroupInvite(ctx, jid) }
+			return client.GetGroupInviteLink(ctx, jid, reset)
+		case "joinGroupInvite":
+			code, err := decode[string](req.Params, "code")
+			if err != nil { return nil, err }
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			return client.JoinGroupWithInvite(ctx, code)
+		case "setGroupLocked", "setGroupAnnounce", "setGroupJoinApprovalMode":
+			jid, err := decode[string](req.Params, "jid")
+			if err != nil { return nil, err }
+			enabled, err := decode[bool](req.Params, "enabled")
+			if err != nil { return nil, err }
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			switch req.Method {
+			case "setGroupLocked": err = client.SetGroupLocked(ctx, jid, enabled)
+			case "setGroupAnnounce": err = client.SetGroupAnnounce(ctx, jid, enabled)
+			default: err = client.SetGroupJoinApprovalMode(ctx, jid, enabled)
+			}
+			return map[string]any{"updated": err == nil}, err
+		case "setGroupMemberAddMode":
+			jid, err := decode[string](req.Params, "jid")
+			if err != nil { return nil, err }
+			mode, err := decode[string](req.Params, "mode")
+			if err != nil { return nil, err }
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			return map[string]any{"updated": true}, client.SetGroupMemberAddMode(ctx, jid, mode)
+		case "setGroupDescription":
+			jid, err := decode[string](req.Params, "jid")
+			if err != nil { return nil, err }
+			description, err := decode[string](req.Params, "description")
+			if err != nil { return nil, err }
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			return map[string]any{"updated": true}, client.SetGroupDescription(ctx, jid, description)
+		case "getGroupRequestParticipants":
+			jid, err := decode[string](req.Params, "jid")
+			if err != nil { return nil, err }
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			return client.GetGroupRequestParticipants(ctx, jid)
+		case "updateGroupRequestParticipants":
+			jid, err := decode[string](req.Params, "jid")
+			if err != nil { return nil, err }
+			participants, err := decode[[]string](req.Params, "participants")
+			if err != nil { return nil, err }
+			action, err := decode[string](req.Params, "action")
+			if err != nil { return nil, err }
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			return client.UpdateGroupRequestParticipants(ctx, jid, participants, action)
+		case "getSubGroups", "getLinkedGroupsParticipants":
+			community, err := decode[string](req.Params, "community")
+			if err != nil { return nil, err }
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if req.Method == "getSubGroups" { return client.GetSubGroups(ctx, community) }
+			return client.GetLinkedGroupsParticipants(ctx, community)
+		case "linkGroup", "unlinkGroup":
+			parent, err := decode[string](req.Params, "parent")
+			if err != nil { return nil, err }
+			child, err := decode[string](req.Params, "child")
+			if err != nil { return nil, err }
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if req.Method == "linkGroup" { err = client.LinkGroup(ctx, parent, child) } else { err = client.UnlinkGroup(ctx, parent, child) }
+			return map[string]any{"updated": err == nil}, err
 		case "status":
 			return client.Status(), nil
 		case "disconnect":

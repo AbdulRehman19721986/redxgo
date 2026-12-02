@@ -61,6 +61,21 @@ func (fakeSession) RevokeMessage(context.Context, string, string, string) (strin
 func (fakeSession) SendReaction(context.Context, string, string, string, string) (string, error) {
 	return "reaction-id", nil
 }
+func (fakeSession) GetGroupInviteInfo(context.Context, string) (any, error) { return "invite-info", nil }
+func (fakeSession) GetGroupInviteLink(context.Context, string, bool) (string, error) { return "https://chat.whatsapp.com/test", nil }
+func (fakeSession) RevokeGroupInvite(context.Context, string) (string, error) { return "https://chat.whatsapp.com/new", nil }
+func (fakeSession) JoinGroupWithInvite(context.Context, string) (string, error) { return "123@g.us", nil }
+func (fakeSession) SetGroupLocked(context.Context, string, bool) error { return nil }
+func (fakeSession) SetGroupAnnounce(context.Context, string, bool) error { return nil }
+func (fakeSession) SetGroupJoinApprovalMode(context.Context, string, bool) error { return nil }
+func (fakeSession) SetGroupMemberAddMode(context.Context, string, string) error { return nil }
+func (fakeSession) SetGroupDescription(context.Context, string, string) error { return nil }
+func (fakeSession) GetGroupRequestParticipants(context.Context, string) (any, error) { return []any{}, nil }
+func (fakeSession) UpdateGroupRequestParticipants(context.Context, string, []string, string) (any, error) { return []any{}, nil }
+func (fakeSession) GetSubGroups(context.Context, string) (any, error) { return []any{}, nil }
+func (fakeSession) GetLinkedGroupsParticipants(context.Context, string) (any, error) { return []any{}, nil }
+func (fakeSession) LinkGroup(context.Context, string, string) error { return nil }
+func (fakeSession) UnlinkGroup(context.Context, string, string) error { return nil }
 func (fakeSession) Status() engine.Status                                            { return engine.Status{Connected: true, LoggedIn: true} }
 func (fakeSession) Disconnect()                                                      {}
 func (fakeSession) Close() error                                                     { return nil }
@@ -80,6 +95,21 @@ func TestCLIProtocolAllSendMethods(t *testing.T) {
 		{"protocolVersion": 1, "id": "10", "method": "editMessage", "session": "s", "params": map[string]any{"jid": "123@s.whatsapp.net", "id": "MSG-1", "text": "updated"}},
 		{"protocolVersion": 1, "id": "11", "method": "revokeMessage", "session": "s", "params": map[string]any{"jid": "123@s.whatsapp.net", "id": "MSG-2", "sender": ""}},
 		{"protocolVersion": 1, "id": "12", "method": "sendReaction", "session": "s", "params": map[string]any{"jid": "123@s.whatsapp.net", "id": "MSG-3", "reaction": "👍", "sender": ""}},
+		{"protocolVersion": 1, "id": "13", "method": "getGroupInviteInfo", "session": "s", "params": map[string]any{"code": "test"}},
+		{"protocolVersion": 1, "id": "14", "method": "getGroupInviteLink", "session": "s", "params": map[string]any{"jid": "123@g.us", "reset": false}},
+		{"protocolVersion": 1, "id": "15", "method": "revokeGroupInvite", "session": "s", "params": map[string]any{"jid": "123@g.us"}},
+		{"protocolVersion": 1, "id": "16", "method": "joinGroupInvite", "session": "s", "params": map[string]any{"code": "test"}},
+		{"protocolVersion": 1, "id": "17", "method": "setGroupLocked", "session": "s", "params": map[string]any{"jid": "123@g.us", "enabled": true}},
+		{"protocolVersion": 1, "id": "18", "method": "setGroupAnnounce", "session": "s", "params": map[string]any{"jid": "123@g.us", "enabled": false}},
+		{"protocolVersion": 1, "id": "19", "method": "setGroupJoinApprovalMode", "session": "s", "params": map[string]any{"jid": "123@g.us", "enabled": true}},
+		{"protocolVersion": 1, "id": "20", "method": "setGroupMemberAddMode", "session": "s", "params": map[string]any{"jid": "123@g.us", "mode": "admin_add"}},
+		{"protocolVersion": 1, "id": "21", "method": "setGroupDescription", "session": "s", "params": map[string]any{"jid": "123@g.us", "description": "test"}},
+		{"protocolVersion": 1, "id": "22", "method": "getGroupRequestParticipants", "session": "s", "params": map[string]any{"jid": "123@g.us"}},
+		{"protocolVersion": 1, "id": "23", "method": "updateGroupRequestParticipants", "session": "s", "params": map[string]any{"jid": "123@g.us", "participants": []string{"123@s.whatsapp.net"}, "action": "approve"}},
+		{"protocolVersion": 1, "id": "24", "method": "getSubGroups", "session": "s", "params": map[string]any{"community": "123@g.us"}},
+		{"protocolVersion": 1, "id": "25", "method": "getLinkedGroupsParticipants", "session": "s", "params": map[string]any{"community": "123@g.us"}},
+		{"protocolVersion": 1, "id": "26", "method": "linkGroup", "session": "s", "params": map[string]any{"parent": "123@g.us", "child": "456@g.us"}},
+		{"protocolVersion": 1, "id": "27", "method": "unlinkGroup", "session": "s", "params": map[string]any{"parent": "123@g.us", "child": "456@g.us"}},
 		{"protocolVersion": 1, "id": "9", "method": "close", "session": "s"},
 	}
 	var input strings.Builder
@@ -101,7 +131,7 @@ func TestCLIProtocolAllSendMethods(t *testing.T) {
 	if len(lines) != len(requests) {
 		t.Fatalf("responses=%d want=%d: %s", len(lines), len(requests), output.String())
 	}
-	want := []string{"", "PAIRCODE", "", "", "text-id", "media-id", "button-id", "poll-id", "location-id", "contact-id", "edit-id", "revoke-id", "reaction-id", ""}
+	want := []string{"", "PAIRCODE", "", "", "text-id", "media-id", "button-id", "poll-id", "location-id", "contact-id", "edit-id", "revoke-id", "reaction-id", "invite-info", "https://chat.whatsapp.com/test", "https://chat.whatsapp.com/new", "123@g.us", "", "", "", "", "", "", "", "", "", "", ""}
 	for i, line := range lines {
 		var got response
 		if err := json.Unmarshal([]byte(line), &got); err != nil {
