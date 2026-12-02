@@ -19,6 +19,8 @@ go build -o ./bin/redx-engine ./redxengine/cmd/redx-engine
 Import `go.mau.fi/whatsmeow/redxengine/sdk`. The SDK owns a persistent SQLite device
 store, supports reconnect/keepalive, emits typed-name event envelopes, and provides
 methods for pairing, sending, group operations, presence, receipts, and media download.
+Advanced callers can use `Client.WhatsmeowClient()` to access the full public whatsmeow
+protocol API while keeping the REDX SDK responsible for the session lifecycle.
 See [examples/native-go](examples/native-go/main.go).
 
 Use a separate SQLite database path for every WhatsApp account. Existing Baileys auth
