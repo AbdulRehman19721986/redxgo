@@ -256,3 +256,44 @@ func TestKeepAliveEnablesWhatsmeowRecovery(t *testing.T) {
 	if err = client.KeepAlive(); err != nil { t.Fatalf("KeepAlive() error = %v", err) }
 	if !client.client.EnableAutoReconnect { t.Fatal("KeepAlive did not enable native reconnect") }
 }
+
+func TestUnavailableViewOnceEmitsCiphertextStub(t *testing.T) {
+	var received Event
+	client := &Client{onEvent: func(evt Event) { received = evt }}
+	chat, err := types.ParseJID("923001234567@s.whatsapp.net")
+	if err != nil {
+		t.Fatalf("ParseJID() error = %v", err)
+	}
+	client.handleWhatsmeowEvent(&events.UndecryptableMessage{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{Chat: chat, Sender: chat},
+			ID: "REDX-VIEW-ONCE-1",
+			PushName: "REDX test",
+			Timestamp: time.Unix(1700000000, 0),
+		},
+		IsUnavailable: true,
+		UnavailableType: events.UnavailableTypeViewOnce,
+	})
+	if received.Name != "messages.upsert" {
+		t.Fatalf("event name = %q, want messages.upsert", received.Name)
+	}
+	var payload struct {
+		Type string `json:"type"`
+		Messages []struct {
+			MessageStubType string `json:"messageStubType"`
+			MessageStubParameters []string `json:"messageStubParameters"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(received.Data, &payload); err != nil {
+		t.Fatalf("decode event payload: %v", err)
+	}
+	if payload.Type != "notify" || len(payload.Messages) != 1 {
+		t.Fatalf("unexpected event payload: %s", received.Data)
+	}
+	if payload.Messages[0].MessageStubType != "CIPHERTEXT" {
+		t.Fatalf("stub type = %q, want CIPHERTEXT", payload.Messages[0].MessageStubType)
+	}
+	if len(payload.Messages[0].MessageStubParameters) != 1 || payload.Messages[0].MessageStubParameters[0] != "view_once_unavailable" {
+		t.Fatalf("stub parameters = %#v", payload.Messages[0].MessageStubParameters)
+	}
+}
