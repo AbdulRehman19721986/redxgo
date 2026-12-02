@@ -7,7 +7,6 @@ import (
 	"os"
 
 	"go.mau.fi/whatsmeow"
-
 	"go.mau.fi/whatsmeow/redxengine/engine"
 )
 
