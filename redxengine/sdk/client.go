@@ -118,3 +118,10 @@ func (c *Client) Status() Status { return c.core.Status() }
 func (c *Client) Disconnect() { c.core.Disconnect() }
 
 func (c *Client) Close() error { return c.core.Close() }
+
+
+// WhatsmeowClient exposes the underlying protocol client for advanced integrations.
+// The REDX SDK retains ownership of its session lifecycle and event handlers.
+func (c *Client) WhatsmeowClient() (*whatsmeow.Client, error) {
+	return c.core.WhatsmeowClient()
+}
