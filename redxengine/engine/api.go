@@ -105,7 +105,22 @@ func (c *Client) DownloadMessage(ctx context.Context, encoded json.RawMessage) (
 	client, err := c.protocolClient(); if err != nil { return "", err }
 	message := &waE2E.Message{}
 	if err = protojson.Unmarshal(encoded, message); err != nil { return "", fmt.Errorf("decode message protobuf: %w", err) }
-	data, err := client.DownloadAny(ctx, message); if err != nil { return "", err }
+	var data []byte
+	switch {
+	case message.GetImageMessage() != nil:
+		data, err = client.Download(ctx, message.GetImageMessage())
+	case message.GetVideoMessage() != nil:
+		data, err = client.Download(ctx, message.GetVideoMessage())
+	case message.GetAudioMessage() != nil:
+		data, err = client.Download(ctx, message.GetAudioMessage())
+	case message.GetDocumentMessage() != nil:
+		data, err = client.Download(ctx, message.GetDocumentMessage())
+	case message.GetStickerMessage() != nil:
+		data, err = client.Download(ctx, message.GetStickerMessage())
+	default:
+		return "", errors.New("message does not contain a supported downloadable attachment")
+	}
+	if err != nil { return "", err }
 	file, err := os.CreateTemp("", "redx-media-download-*")
 	if err != nil { return "", fmt.Errorf("create media download temp file: %w", err) }
 	path := file.Name()
