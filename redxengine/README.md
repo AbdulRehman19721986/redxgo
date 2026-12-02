@@ -1,74 +1,71 @@
-# REDX Universal Engine — Go Core (experimental integration)
+# REDX Go Engine
 
-The Go core and JSONL sidecar are implemented as an experimental engine. The TypeScript Baileys socket remains the production default; the Go sidecar is not yet a drop-in replacement.
+This directory contains the native Go port of the experimental REDX Universal Engine from
+[RedxBaileys](https://github.com/AbdulRehman19721986/RedxBaileys/tree/main/universal).
+It is built directly against this repository's REDX whatsmeow fork. It is a Go SDK and
+JSON-lines sidecar, not a complete bot command/plugin runtime.
 
-## Current scope
+## Build and test
 
-- Native Go client package backed by the REDX whatsmeow fork with caller-defined phone-link codes.
-- SQLite-backed multi-device session storage.
-- QR pairing and phone-code pairing with a custom eight-character code (defaults to `REDXMINI` in the Node facade).
-- Text, media, button, poll, location, and contact sending RPCs.
-- Connection status, QR/phone pairing events, and lifecycle events.
-- Node.js JSONL client methods for all six sending operations.
-- JSON Lines process protocol for a future Node.js compatibility adapter.
-- Incoming message event mapping, including View Once wrapper metadata.
-
-## Build
-
-Requires Go 1.27.4 and CGO enabled for the SQLite driver.
+Requires Go 1.27.4 and CGO enabled (the SQLite driver is CGO-backed).
 
 ```sh
-cd universal
-go mod tidy
-go test ./...
-go build -o ../bin/redx-engine ./cmd/redx-engine
+go test ./redxengine/...
+go build -o ./bin/redx-engine ./redxengine/cmd/redx-engine
 ```
 
-On Windows, build with an executable suffix:
+## Native Go SDK
 
-```powershell
-go build -o ..\bin\redx-engine.exe .\cmd\redx-engine
-```
+Import `go.mau.fi/whatsmeow/redxengine/sdk`. The SDK owns a persistent SQLite device
+store, supports reconnect/keepalive, emits typed-name event envelopes, and provides
+methods for pairing, sending, group operations, presence, receipts, and media download.
+See [examples/native-go](examples/native-go/main.go).
 
-## JSON Lines protocol
+Use a separate SQLite database path for every WhatsApp account. Existing Baileys auth
+files are not compatible with whatsmeow's device/Signal store. The first Go connection
+must be paired as a new linked device; keep the old Baileys auth directory untouched
+until the new session has been verified.
 
-The process reads one JSON request per stdin line and writes one response or event per stdout line.
+## Implemented in this initial Go port
 
-```json
-{"id":"1","session":"primary","method":"open","params":{"databasePath":"./sessions/primary.db"}}
-{"id":"2","session":"primary","method":"connect","params":{}}
-{"id":"3","session":"primary","method":"pairPhone","params":{"phone":"923001234567","customCode":"REDXMINI"}}
-{"id":"4","session":"primary","method":"sendText","params":{"jid":"923001234567@s.whatsapp.net","text":"Hello from REDX"}}
-{"id":"5","session":"primary","method":"status","params":{}}
-```
+- Persistent SQLite session storage and Whatsmeow device reuse.
+- REDX Android-phone companion profile and Android 15 identity.
+- QR events and phone-link pairing, including the REDX eight-character custom code
+  through the REDX whatsmeow fork.
+- Text, image, video, audio, document, legacy buttons, polls, locations, and contacts.
+- Group metadata/list/create/leave, participant add/remove/promote/demote, name and topic.
+- Online/offline presence, composing/paused chat presence, presence subscription.
+- Read/played receipts and encrypted media download.
+- Incoming connection, pair, message, receipt, presence, group, joined-group and
+  history-sync event envelopes.
+- Versioned JSONL IPC, request timeouts on the client side, bounded event queue,
+  graceful close, and deterministic CLI tests.
 
-Events use `type=event`, `session`, `event`, and `data`. RPC replies use `type=response`, `id`, and either `result` or `error`.
+## Not yet full Baileys parity
 
-## Compatibility status
+The following RedxBaileys behaviors are not implemented by this Go adapter yet, even
+where the underlying whatsmeow protocol library has related primitives:
 
-The current Node `GoEngineClient` exposes the JSONL sidecar operations directly, including rich-message send RPCs. It is not yet a Baileys `makeWASocket` drop-in adapter. The existing `makeWASocket` API remains the production default and is intentionally untouched.
+- Full Baileys `makeWASocket` compatibility and exact event/message payload snapshots.
+- Edit/delete/forward/reaction/retry/ACK and complete message update semantics.
+- Complete View Once unavailable-fanout ACK/stub behavior and the bot-side `.vv`
+  handoff. The Go core exposes relevant metadata but this is not yet parity-certified.
+- Communities, business catalog/order APIs, newsletter operations, calls, labels,
+  privacy/blocklist/profile/status APIs, and the full chat-modification surface.
+- Group invite links, join approvals, and every group setting.
+- Full history/app-state sync and all PN/LID migration and reconnect edge cases.
+- Binary streaming IPC for large media; the initial JSONL path uses a local file for
+  downloaded data and limits in-memory media payloads.
+- Migration of Baileys auth into a whatsmeow SQL store.
 
-Before routing existing bots through Go, REDX still needs a Baileys-compatible socket facade, exact event and protobuf conversion, incoming media handling, groups/contacts/receipts/app-state APIs, retry semantics, and end-to-end regression coverage for the existing REDX patches.
+The authoritative source inventory is in
+[RedxBaileys API parity checklist](https://github.com/AbdulRehman19721986/RedxBaileys/blob/main/docs/BAILEYS-API-PARITY.md).
+Do not switch production bots to this Go adapter until each required feature has
+fixture-based tests and a live test-account validation.
 
-The Whatsmeow device store is not byte-compatible with Baileys/libsignal auth files. No automatic Baileys-to-SQLite auth migration is implemented; a one-time re-pair or a separately validated migration may be required. Do not point this engine at the existing Baileys auth directory. Do not set a production bot to Go mode expecting existing Baileys credentials to be reused.
+## Licensing
 
-## View Once and .vv preservation
-
-Whatsmeow's event model exposes `IsViewOnce`, `IsViewOnceV2`, and `IsViewOnceV2Extension`. The adapter maps the first two flags into the event envelope for parity work. REDX's Android 15 browser identity, unavailable-fanout ACK/stub behavior, and bot-side .vv handoff remain explicit acceptance tests; this initial Go proof of concept does not claim parity for those behaviors.
-
-## Experimental Node.js facade
-
-The package exports `makeGoEngineSocket` as a separate opt-in API. It opens the Go sidecar and optionally connects. The current facade maps only text `sendMessage` to the Go engine and forwards engine events when emitted. It is not a drop-in Baileys socket. Existing Baileys auth state cannot currently be migrated automatically into whatsmeow SQLite; pair a separate Go session and use a separate database path. The default `makeWASocket` implementation remains the original Node.js Baileys implementation.
-
-### Go socket facade: current supported message surface
-
-The opt-in `makeGoEngineSocket()` facade forwards every event emitted by the Go sidecar (including future event names), and exposes `connect()`, `keepAlive()`, `status()`, `end()`, and `close()`. Its `sendMessage(jid, content)` currently maps text, image/video/audio/document (local file path or in-memory bytes), location, poll, contact cards, and legacy response buttons to the Go RPC methods.
-
-Remote media URLs are not fetched by the Go engine; pass a local `path` or `data`. `logout()` deliberately reports unsupported rather than pretending that closing the process logs the WhatsApp device out. Custom pairing-code parity, Baileys-compatible auth-state migration, full Baileys event payload parity, group management, receipts, presence, media download, and the full `makeWASocket` surface remain incomplete. The default Node/Baileys socket is unchanged and remains the production-compatible path.
-
-
-### Additional experimental Go APIs
-
-The Go SDK and local sidecar also expose group metadata/list/create/leave/member changes, group subject/description changes, online/offline and composing/paused presence, presence subscriptions, read/played receipts, and encrypted attachment download. The Node Go socket facade provides corresponding Baileys-style method names for this subset. For large outgoing media, pass a local file `path`; in-memory JSONL media is capped at 1 MiB. Downloaded attachments are returned through a short-lived local temp file, then read and removed by the SDK.
-
-These methods are an initial subset, not full Baileys parity. Incoming event payloads are forwarded but not yet normalized to exact Baileys snapshots. Custom REDX pairing-code handshake integration, automatic auth migration, group invite/approval/settings, remaining message operations, communities/business/newsletters/calls, exact View Once ACK/stub/.vv handoff and binary streaming IPC remain incomplete. Existing Baileys auth remains untouched; Go uses its own SQLite session and requires a separate one-time re-pair.
+The Whatsmeow protocol core remains under its upstream MPL-2.0 terms and notices.
+Keep the REDX Go adapter in this separate directory and preserve the notices in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Review the combined distribution
+and MPL-2.0 source obligations before publishing binaries.
