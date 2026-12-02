@@ -1,48 +1,49 @@
-# REDXGO
+# whatsmeow
+[![Go Reference](https://pkg.go.dev/badge/go.mau.fi/whatsmeow.svg)](https://pkg.go.dev/go.mau.fi/whatsmeow)
 
-**Developer:** Abdul Rehman Rajpoot
+whatsmeow is a Go library for the WhatsApp web multidevice API.
 
-REDXGO is a Go-based foundation for a fast, reliable WhatsApp automation bot.
+## Discussion
+Matrix room: [#whatsmeow:maunium.net](https://matrix.to/#/#whatsmeow:maunium.net)
 
-## Included foundation
+For questions about the WhatsApp protocol (like how to send a specific type of
+message), you can also use the [WhatsApp protocol Q&A] section on GitHub
+discussions.
 
-- Go-native WhatsApp connection and phone pairing.
-- Default REDXGO pairing code: `REDXMINI`.
-- Custom eight-character pairing codes.
-- Persistent device sessions and reconnect support through the Go transport layer.
-- Message events, View Once metadata, encrypted media download, and message-secret handling.
-- A small adapter package for using the transport from REDXGO bot code.
+[WhatsApp protocol Q&A]: https://github.com/tulir/whatsmeow/discussions/categories/whatsapp-protocol-q-a
 
-## Pairing adapter
+## Usage
+The [godoc](https://pkg.go.dev/go.mau.fi/whatsmeow) includes docs for all methods and event types.
+There's also a [simple example](https://pkg.go.dev/go.mau.fi/whatsmeow#example-package) at the top.
 
-The REDXGO adapter exposes a simple pairing function:
+## Features
+Most core features are already present:
 
-```go
-code, err := whatsapp.PairPhone(ctx, client, "+<country><number>")
-if err != nil {
-    return err
-}
-fmt.Println(code)
-```
+* Sending messages to private chats and groups (both text and media)
+* Receiving all messages
+* Managing groups and receiving group change events
+* Joining via invite messages, using and creating invite links
+* Sending and receiving typing notifications
+* Sending and receiving delivery and read receipts
+* Reading and writing app state (contact list, chat pin/mute status, etc)
+* Sending and handling retry receipts if message decryption fails
+* Sending status messages (experimental, may not work for large contact lists)
 
-The default code is `REDXMINI`. Use `whatsapp.PairPhoneWithCode` when a different eight-character code is required.
+Things that are not yet implemented:
 
-## Build
+* Sending broadcast list messages (this is not supported on WhatsApp web either)
+* Calls
 
-```bash
-go mod tidy
-go test ./...
-go build ./...
-```
 
-## Session safety
+## REDX Whatsmeow compatibility profile
 
-Keep the device database persistent between restarts. Back it up before upgrades. A newly created device record is a new login; load the existing device record to resume a linked session.
+This fork defaults new companion registrations to the REDX Android-phone profile used for View Once fanout: Chrome / Android 15 device properties with the compatible client payload identity. WhatsApp still decides which View Once media it sends to a companion; a client cannot decrypt media that the server does not deliver. An unavailable View Once fanout is surfaced as `events.UndecryptableMessage` with `UnavailableTypeViewOnce`; whatsmeow acknowledges it without requesting a placeholder resend that cannot restore the withheld media.
 
-## Development status
+Phone-code pairing supports the REDX eight-character code. Call `Client.PairPhoneWithCode(ctx, phone, "REDXMINI", true, whatsmeow.PairClientAndroid, "Chrome (Android)")`. An empty code also selects `REDXMINI`; custom codes are trimmed, uppercased, and validated as exactly eight ASCII letters or digits. The existing `PairPhone` method retains its random-code behavior.
 
-The transport adapter and pairing integration are being prepared. Live account pairing, session recovery, View Once delivery, media decryption, and production bot workflows must be verified with a dedicated test account before production use.
+Whatsmeow continues to own Signal encryption/decryption, encrypted media upload/download, and SQLite-backed device/session persistence. Encrypted `MESSAGE_EDIT` payloads can be decoded with `Client.DecryptSecretEncryptedMessage` when the original message secret is available. The library exposes View Once state on message events; bot commands such as `.vv` remain bot-side behavior and must be wired to these events by the bot adapter. Existing Baileys auth files are not compatible with the whatsmeow store; use a separate Go session and pair it once.
 
-## Developer
 
-**Abdul Rehman Rajpoot**
+## REDX bot integration
+
+See docs/REDX-BOT-INTEGRATION.md for the pairing, durable Go session, View Once, .vv, encrypted edit, and media integration contract. The exported DefaultREDXPairingCode constant is REDXMINI.
