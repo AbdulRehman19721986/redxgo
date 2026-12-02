@@ -297,3 +297,23 @@ func TestUnavailableViewOnceEmitsCiphertextStub(t *testing.T) {
 		t.Fatalf("stub parameters = %#v", payload.Messages[0].MessageStubParameters)
 	}
 }
+
+func TestWhatsmeowClientExposesUnderlyingClient(t *testing.T) {
+	client, err := NewClient(context.Background(), filepath.Join(t.TempDir(), "raw-client.db"), nil)
+	if err != nil {
+		t.Fatalf("NewClient() error = %v", err)
+	}
+	raw, err := client.WhatsmeowClient()
+	if err != nil {
+		t.Fatalf("WhatsmeowClient() error = %v", err)
+	}
+	if raw != client.client {
+		t.Fatal("WhatsmeowClient() did not return the owned protocol client")
+	}
+	if err = client.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+	if _, err = client.WhatsmeowClient(); err == nil {
+		t.Fatal("WhatsmeowClient() succeeded after Close()")
+	}
+}
