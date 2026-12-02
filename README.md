@@ -47,3 +47,21 @@ Whatsmeow continues to own Signal encryption/decryption, encrypted media upload/
 ## REDX bot integration
 
 See docs/REDX-BOT-INTEGRATION.md for the pairing, durable Go session, View Once, .vv, encrypted edit, and media integration contract. The exported DefaultREDXPairingCode constant is REDXMINI.
+
+
+## REDX native Go engine (experimental)
+
+The `redxengine/` directory contains the native Go SDK and JSONL sidecar ported from
+[RedxBaileys Universal Engine](https://github.com/AbdulRehman19721986/RedxBaileys/tree/main/universal).
+It uses this repository's REDX whatsmeow fork and a separate persistent SQLite session.
+
+Build and test it with:
+
+```sh
+go test ./redxengine/...
+go build -o ./bin/redx-engine ./redxengine/cmd/redx-engine
+```
+
+See [redxengine/README.md](redxengine/README.md) for supported operations, pairing,
+session safety, and the remaining Baileys parity work. This is not yet a drop-in
+replacement for the full RedxBaileys socket or bot plugin runtime.
