@@ -43,8 +43,12 @@ func TestDerivePairingCodeKeyMatchesREDXPBKDF2Parameters(t *testing.T) {
 func TestWrapPairingEphemeralPublicKeyPayload(t *testing.T) {
 	salt := make([]byte, pairingSaltBytes)
 	iv := make([]byte, pairingIVBytes)
-	for i := range salt { salt[i] = byte(i) }
-	for i := range iv { iv[i] = byte(i + 32) }
+	for i := range salt {
+		salt[i] = byte(i)
+	}
+	for i := range iv {
+		iv[i] = byte(i + 32)
+	}
 	publicKey := []byte("redx-ephemeral-public-key")
 	payload, err := WrapPairingEphemeralPublicKey("Redxmini", salt, iv, publicKey)
 	if err != nil {
@@ -54,10 +58,14 @@ func TestWrapPairingEphemeralPublicKeyPayload(t *testing.T) {
 		t.Fatal("pairing payload must prefix salt then IV")
 	}
 	key, err := DerivePairingCodeKey("REDXMINI", salt)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	// CTR uses the same operation for encryption and decryption.
 	block, err := aesNewCipherForTest(key)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	decoded := make([]byte, len(publicKey))
 	cipherNewCTRForTest(block, iv, payload[len(salt)+len(iv):], decoded)
 	if !bytes.Equal(decoded, publicKey) {
