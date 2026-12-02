@@ -355,6 +355,17 @@ func (c *Client) runReconnectWorker() {
 	}
 }
 
+// WhatsmeowClient exposes the underlying protocol client for advanced Go integrations.
+// The REDX SDK continues to own session persistence, event delivery, reconnect and shutdown.
+func (c *Client) WhatsmeowClient() (*whatsmeow.Client, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.closed || c.client == nil {
+		return nil, errors.New("REDX engine client is closed")
+	}
+	return c.client, nil
+}
+
 func (c *Client) Connect() error {
 	c.mu.Lock()
 	c.autoReconnect = true
