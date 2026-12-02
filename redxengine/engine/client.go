@@ -10,20 +10,21 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 	"sync"
+	"time"
 
-	waE2E "go.mau.fi/whatsmeow/proto/waE2E"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waCompanionReg"
+	waE2E "go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waWa6"
 	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
-	"go.mau.fi/whatsmeow/proto/waCompanionReg"
-	"go.mau.fi/whatsmeow/proto/waWa6"
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
 
 	_ "github.com/mattn/go-sqlite3"
 )
@@ -38,24 +39,24 @@ type Event struct {
 type EventHandler func(Event)
 
 type Client struct {
-	mu        sync.RWMutex
-	container *sqlstore.Container
-	client    *whatsmeow.Client
-	handlerID uint32
-	onEvent   EventHandler
-	eventQueue chan Event
-	eventDone  chan struct{}
-	workerDone chan struct{}
-	eventMu sync.Mutex
-	eventStopping bool
-	eventWG sync.WaitGroup
-	qrReady chan struct{}
-	qrReadyOnce sync.Once
+	mu              sync.RWMutex
+	container       *sqlstore.Container
+	client          *whatsmeow.Client
+	handlerID       uint32
+	onEvent         EventHandler
+	eventQueue      chan Event
+	eventDone       chan struct{}
+	workerDone      chan struct{}
+	eventMu         sync.Mutex
+	eventStopping   bool
+	eventWG         sync.WaitGroup
+	qrReady         chan struct{}
+	qrReadyOnce     sync.Once
 	reconnectSignal chan struct{}
-	reconnectStop chan struct{}
-	reconnectWG sync.WaitGroup
-	autoReconnect bool
-	closed bool
+	reconnectStop   chan struct{}
+	reconnectWG     sync.WaitGroup
+	autoReconnect   bool
+	closed          bool
 }
 
 type Status struct {
@@ -104,16 +105,16 @@ func NewClient(ctx context.Context, databasePath string, onEvent EventHandler) (
 	client := whatsmeow.NewClient(device, waLog.Noop)
 	client.EnableAutoReconnect = true
 	result := &Client{
-		container: container,
-		client: client,
-		onEvent: onEvent,
-		eventQueue: make(chan Event, eventQueueCapacity),
-		eventDone: make(chan struct{}),
-		workerDone: make(chan struct{}),
-		qrReady: make(chan struct{}),
-	reconnectSignal: make(chan struct{}, 1),
-	reconnectStop: make(chan struct{}),
-	autoReconnect: true,
+		container:       container,
+		client:          client,
+		onEvent:         onEvent,
+		eventQueue:      make(chan Event, eventQueueCapacity),
+		eventDone:       make(chan struct{}),
+		workerDone:      make(chan struct{}),
+		qrReady:         make(chan struct{}),
+		reconnectSignal: make(chan struct{}, 1),
+		reconnectStop:   make(chan struct{}),
+		autoReconnect:   true,
 	}
 	go result.runEventWorker()
 	result.reconnectWG.Add(1)
@@ -134,17 +135,17 @@ func configureREDXCompanionProfile() {
 			Primary: proto.Uint32(10), Secondary: proto.Uint32(15), Tertiary: proto.Uint32(7),
 		}
 		store.DeviceProps.HistorySyncConfig = &waCompanionReg.DeviceProps_HistorySyncConfig{
-			StorageQuotaMb: proto.Uint32(10240),
-			InlineInitialPayloadInE2EeMsg: proto.Bool(true),
-			SupportCallLogHistory: proto.Bool(false),
-			SupportBotUserAgentChatHistory: proto.Bool(true),
-			SupportCagReactionsAndPolls: proto.Bool(true),
-			SupportBizHostedMsg: proto.Bool(true),
+			StorageQuotaMb:                           proto.Uint32(10240),
+			InlineInitialPayloadInE2EeMsg:            proto.Bool(true),
+			SupportCallLogHistory:                    proto.Bool(false),
+			SupportBotUserAgentChatHistory:           proto.Bool(true),
+			SupportCagReactionsAndPolls:              proto.Bool(true),
+			SupportBizHostedMsg:                      proto.Bool(true),
 			SupportRecentSyncChunkMessageCountTuning: proto.Bool(true),
-			SupportHostedGroupMsg: proto.Bool(true),
-			SupportFbidBotChatHistory: proto.Bool(true),
-			SupportMessageAssociation: proto.Bool(true),
-			SupportGroupHistory: proto.Bool(false),
+			SupportHostedGroupMsg:                    proto.Bool(true),
+			SupportFbidBotChatHistory:                proto.Bool(true),
+			SupportMessageAssociation:                proto.Bool(true),
+			SupportGroupHistory:                      proto.Bool(false),
 		}
 
 		store.BaseClientPayload.UserAgent.Platform = waWa6.ClientPayload_UserAgent_ANDROID.Enum()
@@ -187,7 +188,12 @@ func (c *Client) handleWhatsmeowEvent(raw any) {
 		c.mu.RLock()
 		reconnect := c.autoReconnect && !c.closed && c.client != nil && c.client.IsLoggedIn()
 		c.mu.RUnlock()
-		if reconnect && c.reconnectSignal != nil { select { case c.reconnectSignal <- struct{}{}: default: } }
+		if reconnect && c.reconnectSignal != nil {
+			select {
+			case c.reconnectSignal <- struct{}{}:
+			default:
+			}
+		}
 	case *events.Receipt:
 		c.emit("message-receipt.update", evt)
 	case *events.Presence:
@@ -204,19 +210,19 @@ func (c *Client) handleWhatsmeowEvent(raw any) {
 		if evt.IsUnavailable && evt.UnavailableType == events.UnavailableTypeViewOnce {
 			key := map[string]any{
 				"remoteJid": evt.Info.Chat.String(),
-				"fromMe": evt.Info.IsFromMe,
-				"id": string(evt.Info.ID),
+				"fromMe":    evt.Info.IsFromMe,
+				"id":        string(evt.Info.ID),
 			}
 			if participant := evt.Info.Sender.String(); participant != "" {
 				key["participant"] = participant
 			}
 			payload, err := json.Marshal(map[string]any{
 				"messages": []any{map[string]any{
-					"key": key,
-					"messageStubType": "CIPHERTEXT",
+					"key":                   key,
+					"messageStubType":       "CIPHERTEXT",
 					"messageStubParameters": []string{"view_once_unavailable"},
-					"pushName": evt.Info.PushName,
-					"messageTimestamp": evt.Info.Timestamp.Unix(),
+					"pushName":              evt.Info.PushName,
+					"messageTimestamp":      evt.Info.Timestamp.Unix(),
 				}},
 				"type": "notify",
 			})
@@ -235,20 +241,20 @@ func (c *Client) handleWhatsmeowEvent(raw any) {
 		participant := evt.Info.Sender.String()
 		key := map[string]any{
 			"remoteJid": evt.Info.Chat.String(),
-			"fromMe": evt.Info.IsFromMe,
-			"id": evt.Info.ID,
+			"fromMe":    evt.Info.IsFromMe,
+			"id":        evt.Info.ID,
 		}
 		if participant != "" {
 			key["participant"] = participant
 		}
 		payload, err := json.Marshal(map[string]any{
 			"messages": []any{map[string]any{
-				"key": key,
-				"message": json.RawMessage(messageJSON),
-				"pushName": evt.Info.PushName,
-				"messageTimestamp": evt.Info.Timestamp.Unix(),
-				"viewOnce": evt.IsViewOnce,
-				"viewOnceV2": evt.IsViewOnceV2,
+				"key":                 key,
+				"message":             json.RawMessage(messageJSON),
+				"pushName":            evt.Info.PushName,
+				"messageTimestamp":    evt.Info.Timestamp.Unix(),
+				"viewOnce":            evt.IsViewOnce,
+				"viewOnceV2":          evt.IsViewOnceV2,
 				"viewOnceV2Extension": evt.IsViewOnceV2Extension,
 			}},
 			"type": "notify",
@@ -260,8 +266,8 @@ func (c *Client) handleWhatsmeowEvent(raw any) {
 }
 
 // runEventWorker keeps stdout/IPC work off whatsmeow's event callback path.
-	// The bounded queue preserves ordering and applies backpressure instead of
-	// silently dropping messages when the consumer is slower than the protocol.
+// The bounded queue preserves ordering and applies backpressure instead of
+// silently dropping messages when the consumer is slower than the protocol.
 func (c *Client) runEventWorker() {
 	defer close(c.workerDone)
 	for {
@@ -326,7 +332,6 @@ func (c *Client) emit(name string, data any) {
 	c.eventQueue <- evt
 }
 
-
 func (c *Client) runReconnectWorker() {
 	defer c.reconnectWG.Done()
 	for {
@@ -339,17 +344,30 @@ func (c *Client) runReconnectWorker() {
 				select {
 				case <-timer.C:
 				case <-c.reconnectStop:
-					if !timer.Stop() { select { case <-timer.C: default: } }
+					if !timer.Stop() {
+						select {
+						case <-timer.C:
+						default:
+						}
+					}
 					return
 				}
 				c.mu.RLock()
 				client, enabled, closed := c.client, c.autoReconnect, c.closed
 				c.mu.RUnlock()
-				if closed || !enabled { break }
-				if client == nil || !client.IsLoggedIn() { break }
-				if client.IsConnected() { break }
-				if err := client.Connect(); err == nil { break }
-				c.emit("connection.update", map[string]any{"connection":"reconnecting","retryInMs":3000})
+				if closed || !enabled {
+					break
+				}
+				if client == nil || !client.IsLoggedIn() {
+					break
+				}
+				if client.IsConnected() {
+					break
+				}
+				if err := client.Connect(); err == nil {
+					break
+				}
+				c.emit("connection.update", map[string]any{"connection": "reconnecting", "retryInMs": 3000})
 			}
 		}
 	}
@@ -385,7 +403,9 @@ func (c *Client) Connect() error {
 func (c *Client) KeepAlive() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed || c.client == nil { return errors.New("REDX engine client is closed") }
+	if c.closed || c.client == nil {
+		return errors.New("REDX engine client is closed")
+	}
 	c.autoReconnect = true
 	c.client.EnableAutoReconnect = true
 	return nil
@@ -487,7 +507,9 @@ func (c *Client) Close() error {
 	handlerID := c.handlerID
 	c.mu.Unlock()
 
-	if c.reconnectStop != nil { close(c.reconnectStop) }
+	if c.reconnectStop != nil {
+		close(c.reconnectStop)
+	}
 	if client != nil {
 		client.EnableAutoReconnect = false
 		client.RemoveEventHandler(handlerID)
