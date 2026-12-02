@@ -415,8 +415,8 @@ func (c *Client) PairPhone(ctx context.Context, phone string) (string, error) {
 	return c.PairPhoneWithCode(ctx, phone, "")
 }
 
-// PairPhoneWithCode requests a WhatsApp link code, using customCode when supplied.
-// An empty customCode retains whatsmeow's secure random-code behavior.
+// PairPhoneWithCode requests a WhatsApp link code using REDX's custom-code handshake.
+// An empty customCode selects REDXMINI; non-empty values are normalized and validated.
 func (c *Client) PairPhoneWithCode(ctx context.Context, phone, customCode string) (string, error) {
 	c.mu.RLock()
 	client := c.client

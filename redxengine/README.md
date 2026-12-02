@@ -38,6 +38,7 @@ until the new session has been verified.
 - Group metadata/list/create/leave, participant add/remove/promote/demote, name and topic.
 - Online/offline presence, composing/paused chat presence, presence subscription.
 - Read/played receipts and encrypted media download.
+- Message edit, revoke/delete, and reaction operations through the native SDK and JSONL sidecar.
 - Incoming connection, pair, message, receipt, presence, group, joined-group and
   history-sync event envelopes, including the REDX `CIPHERTEXT` stub for an unavailable
   View Once fanout (`view_once_unavailable`).
@@ -50,7 +51,7 @@ The following RedxBaileys behaviors are not implemented by this Go adapter yet, 
 where the underlying whatsmeow protocol library has related primitives:
 
 - Full Baileys `makeWASocket` compatibility and exact event/message payload snapshots.
-- Edit/delete/forward/reaction/retry/ACK and complete message update semantics.
+- Forward/retry/ACK, media-update events, and complete Baileys message-update semantics.
 - The bot-side `.vv` command and Chrome Ubuntu → Android handoff. The Go transport maps
   the unavailable View Once stub; the complete bot-side handoff is still outside this SDK.
 - Communities, business catalog/order APIs, newsletter operations, calls, labels,

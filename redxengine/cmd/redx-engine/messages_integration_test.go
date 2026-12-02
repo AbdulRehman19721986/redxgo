@@ -52,6 +52,15 @@ func (fakeSession) MarkRead(context.Context, []string, string, string, int64, st
 	return nil
 }
 func (fakeSession) DownloadMessage(context.Context, json.RawMessage) (string, error) { return "", nil }
+func (fakeSession) EditMessage(context.Context, string, string, string) (string, error) {
+	return "edit-id", nil
+}
+func (fakeSession) RevokeMessage(context.Context, string, string, string) (string, error) {
+	return "revoke-id", nil
+}
+func (fakeSession) SendReaction(context.Context, string, string, string, string) (string, error) {
+	return "reaction-id", nil
+}
 func (fakeSession) Status() engine.Status                                            { return engine.Status{Connected: true, LoggedIn: true} }
 func (fakeSession) Disconnect()                                                      {}
 func (fakeSession) Close() error                                                     { return nil }
@@ -68,6 +77,9 @@ func TestCLIProtocolAllSendMethods(t *testing.T) {
 		{"protocolVersion": 1, "id": "6", "method": "sendPoll", "session": "s", "params": map[string]any{"jid": "123@s.whatsapp.net", "poll": map[string]any{"question": "choose", "options": []string{"A", "B"}}}},
 		{"protocolVersion": 1, "id": "7", "method": "sendLocation", "session": "s", "params": map[string]any{"jid": "123@s.whatsapp.net", "location": map[string]any{"latitude": 33.6, "longitude": 73.0}}},
 		{"protocolVersion": 1, "id": "8", "method": "sendContact", "session": "s", "params": map[string]any{"jid": "123@s.whatsapp.net", "contacts": []any{map[string]any{"displayName": "Test", "phone": "+923001234567"}}}},
+		{"protocolVersion": 1, "id": "10", "method": "editMessage", "session": "s", "params": map[string]any{"jid": "123@s.whatsapp.net", "id": "MSG-1", "text": "updated"}},
+		{"protocolVersion": 1, "id": "11", "method": "revokeMessage", "session": "s", "params": map[string]any{"jid": "123@s.whatsapp.net", "id": "MSG-2", "sender": ""}},
+		{"protocolVersion": 1, "id": "12", "method": "sendReaction", "session": "s", "params": map[string]any{"jid": "123@s.whatsapp.net", "id": "MSG-3", "reaction": "👍", "sender": ""}},
 		{"protocolVersion": 1, "id": "9", "method": "close", "session": "s"},
 	}
 	var input strings.Builder
@@ -89,7 +101,7 @@ func TestCLIProtocolAllSendMethods(t *testing.T) {
 	if len(lines) != len(requests) {
 		t.Fatalf("responses=%d want=%d: %s", len(lines), len(requests), output.String())
 	}
-	want := []string{"", "PAIRCODE", "", "", "text-id", "media-id", "button-id", "poll-id", "location-id", "contact-id", ""}
+	want := []string{"", "PAIRCODE", "", "", "text-id", "media-id", "button-id", "poll-id", "location-id", "contact-id", "edit-id", "revoke-id", "reaction-id", ""}
 	for i, line := range lines {
 		var got response
 		if err := json.Unmarshal([]byte(line), &got); err != nil {

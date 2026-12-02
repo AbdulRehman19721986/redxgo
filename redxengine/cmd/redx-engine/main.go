@@ -60,6 +60,9 @@ type sessionClient interface {
 	SendChatPresence(context.Context, string, string, string) error
 	MarkRead(context.Context, []string, string, string, int64, string) error
 	DownloadMessage(context.Context, json.RawMessage) (string, error)
+	EditMessage(context.Context, string, string, string) (string, error)
+	RevokeMessage(context.Context, string, string, string) (string, error)
+	SendReaction(context.Context, string, string, string, string) (string, error)
 	Status() engine.Status
 	Disconnect()
 	Close() error
@@ -144,7 +147,7 @@ func (s *server) handle(req request) (any, error) {
 		s.sessions[req.Session] = created
 		s.mu.Unlock()
 		return map[string]any{"opened": true}, nil
-	case "connect", "keepAlive", "pairPhone", "sendText", "sendMedia", "sendButton", "sendPoll", "sendLocation", "sendContact", "getGroupInfo", "getJoinedGroups", "createGroup", "leaveGroup", "updateGroupParticipants", "setGroupName", "setGroupTopic", "sendPresence", "subscribePresence", "sendChatPresence", "markRead", "downloadMessage", "status", "disconnect", "close":
+	case "connect", "keepAlive", "pairPhone", "sendText", "sendMedia", "sendButton", "sendPoll", "sendLocation", "sendContact", "getGroupInfo", "getJoinedGroups", "createGroup", "leaveGroup", "updateGroupParticipants", "setGroupName", "setGroupTopic", "sendPresence", "subscribePresence", "sendChatPresence", "markRead", "downloadMessage", "editMessage", "revokeMessage", "sendReaction", "status", "disconnect", "close":
 		if client == nil {
 			return nil, fmt.Errorf("session %q is not open", req.Session)
 		}
@@ -364,6 +367,52 @@ func (s *server) handle(req request) (any, error) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 			defer cancel()
 			return client.DownloadMessage(ctx, raw)
+		case "editMessage":
+			jid, err := decode[string](req.Params, "jid")
+			if err != nil {
+				return nil, err
+			}
+			id, err := decode[string](req.Params, "id")
+			if err != nil {
+				return nil, err
+			}
+			message, err := decode[string](req.Params, "text")
+			if err != nil {
+				return nil, err
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			return client.EditMessage(ctx, jid, id, message)
+		case "revokeMessage":
+			jid, err := decode[string](req.Params, "jid")
+			if err != nil {
+				return nil, err
+			}
+			id, err := decode[string](req.Params, "id")
+			if err != nil {
+				return nil, err
+			}
+			sender, _ := decode[string](req.Params, "sender")
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			return client.RevokeMessage(ctx, jid, sender, id)
+		case "sendReaction":
+			jid, err := decode[string](req.Params, "jid")
+			if err != nil {
+				return nil, err
+			}
+			id, err := decode[string](req.Params, "id")
+			if err != nil {
+				return nil, err
+			}
+			sender, _ := decode[string](req.Params, "sender")
+			reaction, err := decode[string](req.Params, "reaction")
+			if err != nil {
+				return nil, err
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			return client.SendReaction(ctx, jid, sender, id, reaction)
 		case "status":
 			return client.Status(), nil
 		case "disconnect":
